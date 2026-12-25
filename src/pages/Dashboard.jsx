@@ -53,15 +53,14 @@ export default function Dashboard() {
                         {user ? `Hello, ${user.name?.split(' ')[0] || 'User'}` : 'Health Command Center'}
                     </h1>
                     <p className="text-base md:text-xl text-gray-500 dark:text-gray-400 max-w-3xl mx-auto px-4 leading-relaxed font-medium">
-                        Your personalized medical intelligence hub.
-                        Search anything below, and we'll automatically cross-reference your history to highlight what's safe or risky for <span className="text-emerald-500 font-bold">you</span>.
+                        Your health records, appointments and clinician directory in one place. Automated clinical advice is unavailable pending clinical review.
                     </p>
                 </motion.div>
 
                 {/* Search Bar Container with Visual Highlight */}
                 <div className="flex justify-center w-full px-2 md:px-4 relative group">
                     <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-500 rounded-[2.5rem] blur opacity-20 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
-                    <MedicalSearch />
+                    <div className="relative flex flex-wrap gap-3 p-4 bg-white dark:bg-gray-800 rounded-2xl"><Button onClick={() => navigate("/doctors")}>Find a clinician</Button><Button onClick={() => navigate("/reports")} variant="outline">Read a report</Button><Button onClick={() => navigate("/emergency")} variant="outline">Emergency information</Button></div>
                 </div>
             </div>
 
@@ -208,7 +207,7 @@ export default function Dashboard() {
                             <Brain className="w-12 h-12 text-indigo-400 mx-auto mb-4" />
                             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Analyze Your Records</h3>
                             <p className="text-gray-500 text-sm max-w-md mx-auto mb-6">
-                                You have {records.length} medical records. Generate your AI health intelligence report to unlock personalized safety warnings and executive summaries.
+                                You have {records.length} medical records. Open your health profile to review your records.
                             </p>
                             <Button onClick={() => navigate('/health-profile')} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-2xl shadow-soft">
                                 Generate Intelligence
@@ -217,7 +216,7 @@ export default function Dashboard() {
                     ) : (
                         <Card className="p-8 text-center bg-gray-50 border-gray-100 dark:bg-gray-800 dark:border-gray-700">
                             <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">No medical history found. Upload records to enable personalized analysis.</h3>
+                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">No medical history found. Add your verified records.</h3>
                             <Button onClick={() => navigate('/health-profile')} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-2xl shadow-soft">
                                 Upload Records
                             </Button>
@@ -391,12 +390,12 @@ export default function Dashboard() {
 
                 {/* 3. AI Health Insights */}
                 <motion.div variants={{ hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0 } }}>
-                    <HealthInsights analysis={analysis} />
+                    <p className="text-sm text-gray-500">Automated health assessments are currently unavailable.</p>
                 </motion.div>
 
                 {/* 4. Doctor-Friendly View */}
                 <motion.div variants={{ hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0 } }}>
-                    <DoctorSummary analysis={analysis} user={user} />
+                    <Button onClick={() => navigate("/doctors")}>Find a clinician</Button>
                 </motion.div>
             </div>
         </motion.div>

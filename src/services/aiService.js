@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 import drugInteractions from '../data/drugInteractions.json';
 import Tesseract from 'tesseract.js';
 
@@ -40,7 +40,7 @@ function safeJSONParse(text) {
         }
         return JSON.parse(cleaned);
     } catch (e) {
-        console.error("[AI Frontend Parse Error]:", e.message, "\nRaw Text Snippet:", text.slice(0, 150));
+        console.error("AI response parsing failed.");
         return null;
     }
 }
@@ -61,7 +61,7 @@ async function callAI(messages, jsonMode = true, model = "llama-3.3-70b-versatil
     };
 
     try {
-        const response = await fetch(`${API_BASE_URL}/ai/proxy`, options);
+        const response = await apiFetch(`${API_BASE_URL}/ai/proxy`, options);
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
             throw new Error(`AI Proxy Error: ${response.status} - ${errorData.message || response.statusText}`);
@@ -74,15 +74,14 @@ async function callAI(messages, jsonMode = true, model = "llama-3.3-70b-versatil
             throw new Error("Empty response from AI Proxy");
         }
 
-        console.log('AI Proxy Content:', content);
         try {
             return jsonMode ? safeJSONParse(content) : { text: content };
         } catch (parseErr) {
-            console.error("Manual Parse Fallback:", parseErr);
+            console.error("AI response parsing failed.");
             return { text: content, error: "Parsing failed" };
         }
     } catch (error) {
-        console.error("AI Service Error:", error);
+        console.error("AI service request failed.");
         throw error;
     }
 }
@@ -681,7 +680,6 @@ export async function extractDataFromPrescription(base64Image) {
     console.log("[OCR] Initiating extraction from image...");
     const rawText = await extractTextFromImage(base64Image);
     const cleanedText = cleanMedicalText(rawText);
-    console.log("OCR Extracted Text:", cleanedText);
 
     if (!cleanedText || cleanedText.length < 30) {
         console.error("[OCR] Text too short or empty. Extraction failed.");

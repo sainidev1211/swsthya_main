@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
-import { API_BASE_URL, SOCKET_URL } from '../api/config';
+import { API_BASE_URL, SOCKET_URL, apiFetch } from '../api/config';
 
 const NotificationContext = createContext();
 const API_URL = API_BASE_URL;
@@ -14,13 +14,14 @@ export function NotificationProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
   const [connected, setConnected] = useState(false);
   const socketRef = useRef(null);
+  const sessionRef = useRef(null);
 
   // Computed: unread count (pending/snoozed and not read)
   const unreadCount = notifications.filter(n => !n.isRead && n.status !== 'done').length;
 
-  const fetchNotifications = useCallback(async (userId) => {
+  const fetchNotifications = useCallback(async (userId, token) => {
     try {
-      const res = await fetch(`${API_URL}/notifications/user/${userId}`);
+      const res = await apiFetch(`${API_URL}/notifications/user/${userId}`);
       if (!res.ok) throw new Error(`Fetch notifications failed: ${res.status}`);
       
       let data;
@@ -30,7 +31,7 @@ export function NotificationProvider({ children }) {
         throw new Error("Invalid JSON from server");
       }
 
-      if (data.success) {
+      if (data.success && sessionRef.current?.token === token && sessionRef.current?.userId === userId && Array.isArray(data.data)) {
         setNotifications(data.data);
       }
     } catch (err) {
@@ -38,16 +39,18 @@ export function NotificationProvider({ children }) {
     }
   }, []);
 
-  const connectSocket = useCallback((userId) => {
+  const connectSocket = useCallback((userId, token) => {
     if (socketRef.current) socketRef.current.disconnect();
 
+    if (!SOCKET_URL_CONFIG || !token) return;
     const socket = io(SOCKET_URL_CONFIG, {
+      auth: { token },
       query: { userId },
       transports: ['websocket', 'polling'],
     });
 
     socket.on('connect', () => {
-      setConnected(true);
+      if (sessionRef.current?.token === token) setConnected(true);
       console.log('🔔 Notification socket connected');
     });
 
@@ -56,6 +59,7 @@ export function NotificationProvider({ children }) {
     });
 
     socket.on('new_notification', (notif) => {
+      if (sessionRef.current?.token !== token || sessionRef.current?.userId !== userId) return;
       setNotifications(prev => {
         // Avoid duplicates
         if (prev.find(n => n._id === notif._id)) return prev;
@@ -81,13 +85,16 @@ export function NotificationProvider({ children }) {
     socketRef.current = socket;
   }, []);
 
-  const init = useCallback((userId) => {
-    if (!userId) return;
-    fetchNotifications(userId);
-    connectSocket(userId);
+  const init = useCallback((userId, token) => {
+    if (!userId || !token) return;
+    sessionRef.current = {userId, token};
+    setNotifications([]);
+    fetchNotifications(userId, token);
+    connectSocket(userId, token);
   }, [fetchNotifications, connectSocket]);
 
   const disconnect = useCallback(() => {
+    sessionRef.current = null;
     if (socketRef.current) {
       socketRef.current.disconnect();
       socketRef.current = null;
@@ -99,7 +106,7 @@ export function NotificationProvider({ children }) {
   // Actions
   const markDone = async (id) => {
     try {
-      await fetch(`${API_URL}/notifications/${id}/done`, { method: 'PATCH' });
+      await apiFetch(`${API_URL}/notifications/${id}/done`, { method: 'PATCH' });
       setNotifications(prev => prev.map(n => n._id === id ? { ...n, status: 'done', isRead: true } : n));
     } catch (err) {
       console.error('markDone error:', err);
@@ -108,7 +115,7 @@ export function NotificationProvider({ children }) {
 
   const snooze = async (id) => {
     try {
-      const res = await fetch(`${API_URL}/notifications/${id}/snooze`, { method: 'PATCH' });
+      const res = await apiFetch(`${API_URL}/notifications/${id}/snooze`, { method: 'PATCH' });
       if (!res.ok) throw new Error(`Snooze failed: ${res.status}`);
       
       let data;
@@ -128,7 +135,7 @@ export function NotificationProvider({ children }) {
 
   const markRead = async (id) => {
     try {
-      await fetch(`${API_URL}/notifications/${id}/read`, { method: 'PATCH' });
+      await apiFetch(`${API_URL}/notifications/${id}/read`, { method: 'PATCH' });
       setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
     } catch (err) {
       console.error('markRead error:', err);

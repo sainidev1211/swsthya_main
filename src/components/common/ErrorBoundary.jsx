@@ -14,7 +14,7 @@ class ErrorBoundary extends React.Component {
 
     componentDidCatch(error, errorInfo) {
         // You can also log the error to an error reporting service
-        console.error("Uncaught error:", error, errorInfo);
+        console.error("Unexpected application error.");
         this.setState({ errorInfo });
     }
 
@@ -33,11 +33,6 @@ class ErrorBoundary extends React.Component {
                         <p className="text-gray-500 dark:text-gray-400 mb-6 text-sm">
                             We encountered an unexpected error. Please try reloading the page.
                         </p>
-                        {this.state.error && (
-                            <div className="mb-6 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg text-left overflow-auto max-h-32 text-xs text-red-800 dark:text-red-200 font-mono border border-red-100 dark:border-red-800">
-                                {this.state.error.toString()}
-                            </div>
-                        )}
                         <div className="flex gap-3 justify-center">
                             <button
                                 onClick={() => window.location.reload()}

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Send, User, Bot, ArrowLeft, ShieldCheck, CheckCheck } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, SOCKET_URL, apiFetch } from '../api/config';
 import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
 
@@ -22,7 +22,6 @@ export default function ClinicalChat() {
 
     const patientId = user?.id || user?._id;
     const doctorId = doctor?._id || doctor?.id;
-    const SOCKET_URL = API_BASE_URL.replace('/api', '');
 
     useEffect(() => {
         if (!doctor) {
@@ -33,7 +32,7 @@ export default function ClinicalChat() {
 
         const fetchHistory = async () => {
             try {
-                const res = await fetch(`${API_BASE_URL}/chat/${patientId}/${doctorId}`, {
+                const res = await apiFetch(`${API_BASE_URL}/chat/${patientId}/${doctorId}`, {
                     headers: { 'Authorization': `Bearer ${user.token}` }
                 });
                 const data = await res.json();
@@ -53,7 +52,9 @@ export default function ClinicalChat() {
         fetchHistory();
 
         // Initialize Socket
+        if (!SOCKET_URL || !user?.token) return;
         socketRef.current = io(SOCKET_URL, {
+            auth: {token: user.token},
             query: { userId: patientId }
         });
 
@@ -74,7 +75,7 @@ export default function ClinicalChat() {
         return () => {
             socketRef.current?.disconnect();
         };
-    }, [doctor, patientId, doctorId, user.token, navigate]);
+    }, [doctor, patientId, doctorId, user?.token, navigate]);
 
     useEffect(() => {
         scrollRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -82,7 +83,7 @@ export default function ClinicalChat() {
 
     const handleSend = async (e) => {
         e.preventDefault();
-        if (!input.trim() || !doctor) return;
+        if (!input.trim() || !doctor || !socketRef.current?.connected) { toast.error("Chat is not connected."); return; }
 
         const msgData = {
             senderId: patientId,

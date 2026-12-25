@@ -68,10 +68,10 @@ export default function HealthProfile() {
             if (success) {
                 toast.success('Health Intelligence updated!', { id: toastId });
             } else {
-                toast.error('Failed to save analysis locally', { id: toastId });
+                toast.error('Failed to display analysis', { id: toastId });
             }
         } catch (error) {
-            console.error('AI Analysis Error:', error);
+            console.error('AI summary request failed.');
             toast.error('AI service temporarily unavailable', { id: toastId });
         } finally {
             setAnalyzing(false);
@@ -82,40 +82,7 @@ export default function HealthProfile() {
         if (e) e.preventDefault();
         setSubmitting(true);
 
-        // Step 1: If we haven't checked for missing data yet, ask AI
-        if (!followUpReq) {
-            const toastId = toast.loading('AI is reviewing your entry...');
-            try {
-                const aiFollowUp = await generateFollowUpQuestions(formData);
-                if (aiFollowUp && !aiFollowUp.isComplete && aiFollowUp.questions && aiFollowUp.questions.length > 0) {
-                    toast.dismiss(toastId);
-                    setFollowUpReq(aiFollowUp);
-                    setSubmitting(false);
-                    return; // Stop here and show the popup
-                }
-                toast.dismiss(toastId);
-            } catch (error) {
-                console.error("AI QA Error", error);
-                toast.dismiss(toastId);
-                // Proceed with normal submission if AI fails
-            }
-        }
-
-        // Step 2: Merge answers and submit to backend
         const finalData = { ...formData };
-        if (followUpReq && followUpAnswers) {
-            // Very basic merge mapping for the generated questions
-            followUpReq.questions.forEach((q, idx) => {
-                const answer = followUpAnswers[idx];
-                if (answer) {
-                    if (q.field.includes('symptom')) finalData.symptoms = [...(finalData.symptoms || []), answer];
-                    else if (q.field.includes('metric') && !finalData.duration) finalData.duration = answer;
-                    else if (q.field.includes('duration') && !finalData.duration) finalData.duration = answer;
-                    else finalData.notes = finalData.notes ? `${finalData.notes}\nAI Q&A: ${q.questionText} -> ${answer}` : `AI Q&A: ${q.questionText} -> ${answer}`;
-                }
-            });
-        }
-
         const toastId = toast.loading('Saving to secure profile...');
         try {
             const result = await globalAddRecord(finalData);
@@ -175,7 +142,6 @@ export default function HealthProfile() {
         const toastId = toast.loading('AI is reading the prescription...');
         try {
             const result = await extractDataFromPrescription(preview);
-            console.log('AI Extraction Result:', result);
             if (result) {
                 setFormData(prev => ({
                     ...prev,
@@ -187,10 +153,10 @@ export default function HealthProfile() {
                     notes: result.notes || prev.notes,
                     source: 'rx'
                 }));
-                toast.success('Data mapped! AI will review for missing gaps.', { id: toastId });
+                toast.success('Unverified text extracted. Review every field against the original and consult your clinician before saving.', { id: toastId });
             }
         } catch (error) {
-            console.error('AI Scan Error:', error);
+            console.error('AI extraction failed.');
             if (error.message.includes("INCOMPLETE_INFO")) {
                 toast.error('Could not read prescription. Please upload a clearer photo.', { id: toastId });
             } else {
@@ -252,7 +218,7 @@ export default function HealthProfile() {
                     </div>
                     <Button
                         onClick={handleGenerateAIIntelligence}
-                        disabled={analyzing || records.length === 0}
+                        disabled
                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-soft flex items-center gap-2 px-6 disabled:opacity-50"
                     >
                         {analyzing ? (
@@ -262,7 +228,7 @@ export default function HealthProfile() {
                             </>
                         ) : (
                             <>
-                                <Sparkles size={18} /> {analysis ? 'Refresh Insights' : 'Generate Insights'}
+                                <Sparkles size={18} /> Clinical review required
                             </>
                         )}
                     </Button>
@@ -271,9 +237,9 @@ export default function HealthProfile() {
                 {!analysis ? (
                     <Card className="p-8 text-center bg-indigo-50/30 border-indigo-100 dark:bg-indigo-900/10 dark:border-indigo-800">
                         <Sparkles className="w-8 h-8 text-indigo-400 mx-auto mb-3" />
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Unlock Your Health Insights</h3>
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Automated assessment unavailable</h3>
                         <p className="text-gray-500 text-sm max-w-md mx-auto">
-                            Our AI engine can analyze your medical history to provide risk summaries, preventive advice, and a personalized health routine.
+                            Medical advice and risk assessments require clinician review. You can still manage your own verified records.
                         </p>
                     </Card>
                 ) : (
@@ -628,11 +594,11 @@ export default function HealthProfile() {
                                                             e.stopPropagation();
                                                             handleAIScan();
                                                         }}
-                                                        disabled={isScanning}
+                                                        disabled
                                                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-10 px-4 rounded-xl shadow-lg shadow-indigo-500/20"
                                                     >
                                                         {isScanning ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} className="mr-2" />}
-                                                        Scan with AI
+                                                        Clinical review required
                                                     </Button>
                                                 </div>
                                             </div>
@@ -640,7 +606,7 @@ export default function HealthProfile() {
                                             <>
                                                 <Upload className="mx-auto text-gray-400 group-hover:text-medical-500 transition-colors mb-2" size={32} />
                                                 <p className="text-xs font-bold text-gray-500">Upload Prescription PDF or Image</p>
-                                                <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-widest">Medical Intelligence Engine will scan this</p>
+                                                <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-widest">Review the original before saving</p>
                                             </>
                                         )}
                                     </div>

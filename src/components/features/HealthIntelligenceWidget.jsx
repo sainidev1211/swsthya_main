@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
-import { API_BASE_URL } from '../../api/config';
+import { API_BASE_URL, apiFetch } from '../../api/config';
 
 export default function HealthIntelligenceWidget() {
     const { user, isGuest } = useAuth();
@@ -24,7 +24,7 @@ export default function HealthIntelligenceWidget() {
     const fetchLatestAnalysis = async () => {
         try {
             const API_URL = API_BASE_URL;
-            const response = await fetch(`${API_URL}/medical-records/analysis/latest?userId=${user.id || user._id}`, {
+            const response = await apiFetch(`${API_URL}/medical-records/analysis/latest?userId=${user.id || user._id}`, {
                 headers: { 'x-user-id': user.id || user._id }
             });
 

@@ -1,9 +1,9 @@
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, apiFetch } from './config';
 const API_URL = API_BASE_URL;
 
 export const saveUploadRecord = async (uploadData) => {
     try {
-        const response = await fetch(`${API_URL}/uploads`, {
+        const response = await apiFetch(`${API_URL}/uploads`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -24,7 +24,7 @@ export const saveUploadRecord = async (uploadData) => {
 
 export const fetchUserUploads = async (userId) => {
     try {
-        const response = await fetch(`${API_URL}/uploads?userId=${userId}`);
+        const response = await apiFetch(`${API_URL}/uploads?userId=${userId}`);
         if (!response.ok) {
             throw new Error(`Error fetching uploads: ${response.statusText}`);
         }
@@ -37,7 +37,7 @@ export const fetchUserUploads = async (userId) => {
 
 export const saveUserActivity = async (userId, activityType, data) => {
     try {
-        const response = await fetch(`${API_URL}/activities`, {
+        const response = await apiFetch(`${API_URL}/activities`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId, activityType, data })
@@ -54,7 +54,7 @@ export const fetchUserActivities = async (userId, activityType = '') => {
     try {
         let url = `${API_URL}/activities?userId=${userId}`;
         if (activityType) url += `&activityType=${activityType}`;
-        const response = await fetch(url);
+        const response = await apiFetch(url);
         if (!response.ok) throw new Error(`Error fetching activities: ${response.statusText}`);
         return await response.json();
     } catch (e) {

@@ -6,14 +6,21 @@ import { useAuth } from '../contexts/AuthContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 import toast from 'react-hot-toast';
 
 export default function Appointment() {
     const location = useLocation();
     const navigate = useNavigate();
-    const { user, loading: authLoading } = useAuth();
+    const { user, isGuest, loading: authLoading } = useAuth();
     const doctor = location.state?.doctor;
+
+    const [form, setForm] = useState({
+        date: '',
+        time: '',
+        reason: '',
+    });
+    const [loading, setLoading] = useState(false);
 
     // Handle session restoration
     if (authLoading) {
@@ -24,17 +31,10 @@ export default function Appointment() {
         );
     }
 
-    const [form, setForm] = useState({
-        date: '',
-        time: '',
-        reason: '',
-    });
-    const [loading, setLoading] = useState(false);
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         
-        if (!user) {
+        if (!user?.token || isGuest) {
             toast.error("Please login to book an appointment");
             navigate('/login');
             return;
@@ -42,7 +42,7 @@ export default function Appointment() {
 
         const userId = user._id || user.id;
 
-        if (!doctor) {
+        if (!doctor || !(doctor._id || doctor.id)) {
             toast.error("No doctor selected");
             navigate('/doctors');
             return;
@@ -50,12 +50,12 @@ export default function Appointment() {
 
         setLoading(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/users/book-appointment`, {
+            const res = await apiFetch(`${API_BASE_URL}/users/book-appointment`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     patientId: userId,
-                    doctorId: doctor._id,
+                    doctorId: doctor._id || doctor.id,
                     date: form.date,
                     time: form.time,
                     reason: form.reason
@@ -65,7 +65,7 @@ export default function Appointment() {
             const data = await res.json();
             if (data.success) {
                 toast.success("Appointment Request Sent!");
-                navigate('/dashboard');
+                navigate('/my-appointments');
             } else {
                 toast.error(data.message || "Booking failed");
             }
@@ -206,7 +206,7 @@ export default function Appointment() {
                                     )}
                                 </Button>
                                 <p className="text-center text-[10px] font-black uppercase tracking-[0.25em] text-gray-400 mt-6">
-                                    Secure clinical request encrypted via RSA-2048
+                                    Appointment requests are subject to clinician confirmation.
                                 </p>
                             </div>
                         </form>

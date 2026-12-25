@@ -1,4 +1,4 @@
-import { API_BASE_URL, SOCKET_URL } from '../api/config';
+import { API_BASE_URL, SOCKET_URL, apiFetch } from '../api/config';
 const API_URL = API_BASE_URL;
 
 /**
@@ -68,7 +68,7 @@ export const aiBackendSystem = {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch(`${API_URL}/uploads/file`, {
+      const res = await apiFetch(`${API_URL}/uploads/file`, {
         method: 'POST',
         body: formData
       });
@@ -100,7 +100,7 @@ export const aiBackendSystem = {
     try {
       // We will hit a special endpoint that finds-or-creates the user based on username 
       // and appends the upload to their array.
-      const res = await fetch(`${API_URL}/users/sync-upload`, {
+      const res = await apiFetch(`${API_URL}/users/sync-upload`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -137,7 +137,7 @@ export const aiBackendSystem = {
         return { success: false, data: [] };
       }
 
-      const res = await fetch(`${API_URL}/users/${storedUserId}`);
+      const res = await apiFetch(`${API_URL}/users/${storedUserId}`);
       const data = await res.json();
 
       if (!data.success) {

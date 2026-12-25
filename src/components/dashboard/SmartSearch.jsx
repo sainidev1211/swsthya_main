@@ -4,7 +4,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import { Search, ShieldCheck, ShieldAlert, Sparkles, Loader2, Info, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { API_BASE_URL } from '../../api/config';
+import { API_BASE_URL, apiFetch } from '../../api/config';
 
 export default function SmartSearch() {
     const { user } = useAuth();
@@ -21,7 +21,7 @@ export default function SmartSearch() {
 
         try {
             // Context-Aware Logic: Analyzing input with user medical history
-            const res = await fetch(`${API_BASE_URL}/ai/check-safety`, {
+            const res = await apiFetch(`${API_BASE_URL}/ai/check-safety`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

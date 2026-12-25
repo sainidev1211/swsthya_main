@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Phone, MapPin, ShieldAlert, Navigation, ExternalLink, AlertTriangle, Loader2, Copy, Heart } from 'lucide-react';
 import Button from '../components/ui/Button';
@@ -6,10 +6,12 @@ import Card from '../components/ui/Card';
 import toast from 'react-hot-toast';
 
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 
 export default function Emergency() {
-    const { user } = useAuth();
+    const { user, isGuest } = useAuth();
+    const sessionRef = useRef(null);
+    sessionRef.current = !isGuest ? user?.token : null;
     const [location, setLocation] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -17,15 +19,17 @@ export default function Emergency() {
     const [criticalRecords, setCriticalRecords] = useState([]);
 
     useEffect(() => {
-        if (user) {
+        setCriticalRecords([]);
+        if (user?.token && !isGuest) {
             fetchCriticalHealthInfo();
         }
-    }, [user]);
+    }, [user, isGuest]);
 
     const fetchCriticalHealthInfo = async () => {
+        const token = user?.token;
         try {
             const API_URL = API_BASE_URL;
-            const response = await fetch(`${API_URL}/medical-records?userId=${user.id || user._id}`, {
+            const response = await apiFetch(`${API_URL}/medical-records?userId=${user.id || user._id}`, {
                 headers: { 'x-user-id': user.id || user._id }
             });
 
@@ -45,7 +49,7 @@ export default function Emergency() {
 
             // Filter for high priority items (Allergies or Active serious conditions)
             const critical = data.filter(r => r.type === 'Allergy' || (r.type === 'Condition' && r.status === 'Active'));
-            setCriticalRecords(critical);
+            if (sessionRef.current === token) setCriticalRecords(critical);
         } catch (error) {
             console.error('Error fetching critical info:', error);
         }
@@ -355,7 +359,7 @@ export default function Emergency() {
             </div>
 
             {/* 3. Personal Critical Health Info */}
-            {criticalRecords.length > 0 && (
+            {user?.token && !isGuest && criticalRecords.length > 0 && (
                 <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}

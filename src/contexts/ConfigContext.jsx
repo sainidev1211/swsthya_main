@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 
 const ConfigContext = createContext();
 
@@ -28,8 +27,8 @@ export const ConfigProvider = ({ children }) => {
         const fetchConfig = async () => {
             try {
                 // The master backend is serving this public config schema
-                const response = await axios.get(`${API_BASE_URL}/admin/config`);
-                const newConfig = response.data.data;
+                const response = await apiFetch(`${API_BASE_URL}/admin/config`);
+                const newConfig = (await response.json()).data;
                 if (newConfig) {
                     setConfig(prev => ({
                         ...prev,

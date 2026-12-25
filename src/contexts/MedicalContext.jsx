@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
-import { API_BASE_URL, SOCKET_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 
 const MedicalContext = createContext();
 
@@ -13,12 +13,18 @@ const API_URL = API_BASE_URL;
 export function MedicalProvider({ children }) {
     const { user, isGuest } = useAuth();
     const [records, setRecords] = useState([]);
+    const [recordsIdentity, setRecordsIdentity] = useState(null);
     const [analysis, setAnalysis] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const isRestricted = isGuest || !user;
+    const sessionRef = useRef(null);
+    const identity = user?.token && user?._id ? user._id + ':' + user.token : null;
+    sessionRef.current = identity;
+    const isRestricted = isGuest || !user?.token;
 
     useEffect(() => {
+        setRecords([]);
+        setAnalysis(null);
         if (!isRestricted) {
             fetchRecords();
             fetchLatestAnalysis();
@@ -27,11 +33,13 @@ export function MedicalProvider({ children }) {
             setAnalysis(null);
             setLoading(false);
         }
-    }, [isRestricted]);
+    }, [isRestricted, user?._id]);
 
     const getUserId = () => user?.uuid || user?._id || user?.id || 'guest';
 
     const fetchRecords = async () => {
+        const requestIdentity = identity;
+        if (isRestricted || !requestIdentity) return;
         try {
             setLoading(true);
             const userId = getUserId();
@@ -41,7 +49,7 @@ export function MedicalProvider({ children }) {
                 return;
             }
             
-            const res = await fetch(`${API_URL}/users/${userId}`);
+            const res = await apiFetch(`${API_URL}/users/${userId}`);
             if (!res.ok) throw new Error(`Fetch records failed: ${res.status}`);
             
             let result;
@@ -52,7 +60,9 @@ export function MedicalProvider({ children }) {
             }
             
             if (!result.success) throw new Error(result.message);
-            const data = result.data.uploads || [];
+            if (sessionRef.current !== requestIdentity || result.data?._id !== user._id) return;
+            setRecordsIdentity(requestIdentity);
+            const data = Array.isArray(result.data.uploads) ? result.data.uploads : [];
             
             if (data && data.length > 0) {
                 const parsedData = data.map(record => {
@@ -82,39 +92,22 @@ export function MedicalProvider({ children }) {
             }
         } catch (error) {
             console.error('Error fetching records from MongoDB API:', error);
-            setRecords([]);
+            if (sessionRef.current === requestIdentity) setRecords([]);
         } finally {
-            setLoading(false);
+            if (sessionRef.current === requestIdentity) setLoading(false);
         }
     };
 
-    const fetchLatestAnalysis = async () => {
-        try {
-            const userId = getUserId();
-            const storedAnalysis = localStorage.getItem(`AIAnalysis_${userId}`);
-            if (storedAnalysis) {
-                setAnalysis(JSON.parse(storedAnalysis));
-            } else {
-                setAnalysis(null);
-            }
-        } catch (error) {
-            console.error('Error fetching latest analysis from local storage:', error);
-        }
-    };
-
+    // Generated medical analysis is session-memory only, and is not a confirmed record.
+    const fetchLatestAnalysis = async () => setAnalysis(null);
     const saveAnalysisLocally = (newAnalysis) => {
-        try {
-            const userId = getUserId();
-            localStorage.setItem(`AIAnalysis_${userId}`, JSON.stringify(newAnalysis));
-            setAnalysis(newAnalysis);
-            return true;
-        } catch (error) {
-            console.error('Error saving analysis to local storage:', error);
-            return false;
-        }
+        if (isRestricted || sessionRef.current !== identity) return false;
+        setAnalysis(newAnalysis);
+        return true;
     };
 
     const addRecord = async (newRecordData) => {
+        if (isRestricted) return {success: false, error: "Sign in first"};
         try {
             const userId = getUserId();
             let fileUrl = null;
@@ -126,7 +119,7 @@ export function MedicalProvider({ children }) {
                 const formData = new FormData();
                 formData.append('file', newRecordData.rawFile);
 
-                const res = await fetch(`${API_URL}/uploads/file`, {
+                const res = await apiFetch(`${API_URL}/uploads/file`, {
                     method: 'POST',
                     body: formData
                 });
@@ -141,11 +134,11 @@ export function MedicalProvider({ children }) {
                 }
 
                 if (!data.success) {
-                    console.error('Upload Error:', data.message);
+                    console.error("Upload could not be confirmed.");
                     throw new Error(data.message);
                 }
                 
-                fileUrl = `${SOCKET_URL}${data.data.file_url}`;
+                fileUrl = new URL(data.data.file_url, API_URL + "/").href;
                 finalFileName = newRecordData.rawFile.name;
                 finalFileType = newRecordData.rawFile.type;
             }
@@ -160,7 +153,7 @@ export function MedicalProvider({ children }) {
                 metadata: cleanRecordData
             };
 
-            const res = await fetch(`${API_URL}/users/save-user-data`, {
+            const res = await apiFetch(`${API_URL}/users/save-user-data`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId, uploadData })
@@ -185,9 +178,10 @@ export function MedicalProvider({ children }) {
     };
 
     const deleteRecord = async (id) => {
+        if (isRestricted) return {success: false, error: "Sign in first"};
         try {
             const userId = getUserId();
-            const res = await fetch(`${API_URL}/users/${userId}/uploads/${id}`, {
+            const res = await apiFetch(`${API_URL}/users/${userId}/uploads/${id}`, {
                 method: 'DELETE'
             });
             
@@ -220,8 +214,8 @@ export function MedicalProvider({ children }) {
     };
 
     const value = {
-        records,
-        analysis,
+        records: isRestricted || recordsIdentity !== identity ? [] : records,
+        analysis: isRestricted || recordsIdentity !== identity ? null : analysis,
         setAnalysis: saveAnalysisLocally, 
         loading,
         fetchRecords,

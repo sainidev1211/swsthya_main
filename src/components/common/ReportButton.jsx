@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, X, Send, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { API_BASE_URL } from '../../api/config';
+import { API_BASE_URL, apiFetch } from '../../api/config';
 
 export default function ReportButton() {
     const [isOpen, setIsOpen] = useState(false);
@@ -20,7 +20,7 @@ export default function ReportButton() {
         setIsSubmitting(true);
         try {
             // Submitting to the complaints endpoint
-            const response = await fetch(`${API_BASE_URL}/admin/complaints`, {
+            const response = await apiFetch(`${API_BASE_URL}/admin/complaints`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

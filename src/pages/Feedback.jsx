@@ -4,7 +4,7 @@ import { Star, MessageSquare, Send, LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { motion } from 'framer-motion';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 
 export default function Feedback() {
     const [feedback, setFeedback] = useState('');
@@ -32,7 +32,7 @@ export default function Feedback() {
 
             console.log("[Feedback] Submitting:", payload);
 
-            const response = await fetch(`${API_BASE_URL}/admin/feedback`, {
+            const response = await apiFetch(`${API_BASE_URL}/admin/feedback`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Clock, Video, Star, MessageSquare, ChevronRight, CheckCircle2, XCircle, MoreVertical, StarHalf, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import toast from 'react-hot-toast';
@@ -18,7 +18,7 @@ export default function MyAppointments() {
     const fetchAppointments = async () => {
         try {
             const userId = user?._id || user?.id;
-            const res = await fetch(`${API_BASE_URL}/appointments/user/${userId}`);
+            const res = await apiFetch(`${API_BASE_URL}/appointments/user/${userId}`);
             const data = await res.json();
             if (data.success) {
                 setAppointments(data.data);
@@ -37,7 +37,7 @@ export default function MyAppointments() {
     const handleReviewSubmit = async (e) => {
         e.preventDefault();
         try {
-            const res = await fetch(`${API_BASE_URL}/reviews/submit`, {
+            const res = await apiFetch(`${API_BASE_URL}/reviews/submit`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 import toast from 'react-hot-toast';
 
 const SYMPTOM_MAP = {
@@ -96,7 +96,7 @@ export default function Doctors() {
             setLoading(true);
             setError(null);
             try {
-                const res = await fetch(`${API_BASE_URL}/doctors`);
+                const res = await apiFetch(`${API_BASE_URL}/doctors`);
                 const data = await res.json();
                 if (data.success && data.data.length > 0) {
                     setDoctors(data.data);
@@ -114,7 +114,7 @@ export default function Doctors() {
         const fetchUserConnections = async () => {
             if (!user?.token) return;
             try {
-                const res = await fetch(`${API_BASE_URL}/connections/my-connections`, {
+                const res = await apiFetch(`${API_BASE_URL}/connections/my-connections`, {
                     headers: { 'Authorization': `Bearer ${user.token}` }
                 });
                 const data = await res.json();
@@ -200,7 +200,7 @@ export default function Doctors() {
         }
 
         try {
-            const res = await fetch(`${API_BASE_URL}/connections/request`, {
+            const res = await apiFetch(`${API_BASE_URL}/connections/request`, {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -349,7 +349,7 @@ export default function Doctors() {
                                     </div>
                                     <div className="flex items-center gap-1 bg-amber-50 dark:bg-amber-900/20 text-amber-600 px-3 py-1 rounded-full text-sm font-black border border-amber-100 dark:border-amber-800">
                                         <Star className="w-3.5 h-3.5 fill-amber-500 stroke-amber-500" />
-                                        {(doc.rating || 4.5).toFixed(1)}
+                                        {typeof doc.rating === "number" ? doc.rating.toFixed(1) : "Not rated"}
                                     </div>
                                 </div>
 

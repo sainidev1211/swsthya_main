@@ -20,11 +20,11 @@ export default function Login() {
         setLoading(true);
         try {
             await login(identifier, password);
-            navigate('/');
+            navigate(location.state?.from?.pathname || '/', { replace: true });
             toast.success("Welcome back!");
         } catch (error) {
             toast.error(error.message || "Invalid credentials");
-            console.error(error);
+
         } finally {
             setLoading(false);
         }

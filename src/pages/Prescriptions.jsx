@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Pill, Download, Calendar, User, FileText, ChevronRight, Search } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { API_BASE_URL } from '../api/config';
+import { API_BASE_URL, apiFetch } from '../api/config';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import toast from 'react-hot-toast';
@@ -17,7 +17,7 @@ export default function Prescriptions() {
         const fetchRx = async () => {
             try {
                 const userId = user?._id || user?.id;
-                const res = await fetch(`${API_BASE_URL}/prescriptions/patient/${userId}`);
+                const res = await apiFetch(`${API_BASE_URL}/prescriptions/patient/${userId}`);
                 const data = await res.json();
                 if (data.success) {
                     setPrescriptions(data.data);

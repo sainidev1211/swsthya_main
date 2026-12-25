@@ -1,9 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiUploadCloud, FiX, FiFile, FiCheckCircle, FiAlertCircle } from 'react-icons/fi';
-import { API_BASE_URL } from '../../api/config';
+import { API_BASE_URL, apiFetch } from '../../api/config';
 
-const FileUpload = ({ onUploadSuccess, label = "Upload File", accept = "image/*,application/pdf", maxSizeMB = 5 }) => {
+const FileUpload = ({ onUploadSuccess, label = "Upload File", accept = "image/*,application/pdf", maxSizeMB = 5, localOnly = false }) => {
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
     const [uploading, setUploading] = useState(false);
@@ -38,6 +38,9 @@ const FileUpload = ({ onUploadSuccess, label = "Upload File", accept = "image/*,
             return;
         }
 
+        const allowed = accept.split(',').some(type => type.endsWith('/*') ? selectedFile.type.startsWith(type.slice(0, -1)) : selectedFile.type === type);
+        if (!allowed) { setError('Unsupported file type.'); return; }
+
         // Preview
         setFile(selectedFile);
         if (selectedFile.type.startsWith('image/')) {
@@ -67,33 +70,17 @@ const FileUpload = ({ onUploadSuccess, label = "Upload File", accept = "image/*,
         formData.append('file', file);
 
         try {
-            const xhr = new XMLHttpRequest();
-            xhr.open('POST', `${API_BASE_URL}/upload`, true);
-
-            xhr.upload.onprogress = (event) => {
-                if (event.lengthComputable) {
-                    const percentComplete = (event.loaded / event.total) * 100;
-                    setProgress(percentComplete);
-                }
-            };
-
-            xhr.onload = () => {
-                if (xhr.status === 200) {
-                    const response = JSON.parse(xhr.responseText);
-                    onUploadSuccess(response);
-                    setUploading(false);
-                } else {
-                    setError('Upload failed. Please try again.');
-                    setUploading(false);
-                }
-            };
-
-            xhr.onerror = () => {
-                setError('Network error. Check connection.');
+            if (localOnly) {
+                await onUploadSuccess(file);
                 setUploading(false);
-            };
-
-            xhr.send(formData);
+                return;
+            }
+            const res = await apiFetch(`${API_BASE_URL}/upload`, {method:'POST', body:formData});
+            const response = await res.json();
+            if (!response || response.success === false) throw new Error('Upload not confirmed');
+            setProgress(100);
+            await onUploadSuccess(response);
+            setUploading(false);
         } catch (err) {
             setError('An error occurred during upload.');
             setUploading(false);
