@@ -1,0 +1,10 @@
+import {configuration} from './config.mjs';
+import {openDatabase,migrate} from './db.mjs';
+import {runDueJobs} from './automation.mjs';
+const c=configuration();
+if(!c.configured)throw Error('Configure the dedicated Swasthya backend first.');
+const db=await openDatabase(c);if(!c.production)await migrate(db);
+let working=false,stop=false;
+const tick=async()=>{if(working||stop)return;working=true;try{const r=await runDueJobs(db);if(r.completed||r.skipped)console.log('Completed',r.completed,'skipped',r.skipped,'care workflow tasks.');}catch{console.error('Workflow task run failed; pending tasks remain available for retry.');}finally{working=false}};
+const timer=setInterval(tick,30000);await tick();
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,async()=>{if(stop)return;stop=true;clearInterval(timer);while(working)await new Promise(r=>setTimeout(r,50));await db.close();process.exit(0)});

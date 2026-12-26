@@ -6,3 +6,8 @@ dist/
 
 public/ocr/
 .playwright-browsers/
+
+.swasthya-db/
+.env
+.env.local
+.env.production.local
