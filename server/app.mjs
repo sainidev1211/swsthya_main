@@ -34,6 +34,7 @@ function recordDto(r,box,shared=false){
 }
 function partnerDto(p,detail=false){return {id:p.id,kind:p.kind,name:p.name,city:p.city,registration:p.registration,website:p.website,status:detail?p.status:undefined};}
 function quoteDto(q){return q?{...q,totalPaisa:q.itemPaisa+q.deliveryPaisa+q.platformPaisa}:null}
+function permittedIdentity(email,authoritative,config){const allow=config.authAllowedEmails||[];return !allow.length&&!config.pilot||Boolean(authoritative)&&allow.includes(String(email).toLowerCase());}
 function isAdmin(u,config){return Boolean(u.email_authoritative)&&config.adminEmails.includes(u.email.toLowerCase());}
 function publicUser(u,config){return {id:u.id,email:u.email,name:u.name,admin:isAdmin(u,config),emailAuthoritative:u.email_authoritative};}
 
@@ -45,8 +46,9 @@ export function createApp({db,config,oauth=config.googleConfigured?googleProvide
   function redirect(path,cookies=[]){const h=new Headers({Location:path,'cache-control':'no-store','referrer-policy':'no-referrer'});for(const c of cookies)h.append('set-cookie',c);return new Response(null,{status:303,headers:h});}
   async function viewer(req,required=true){
     const raw=cookie(req,sessionCookie);const u=raw&&/^[A-Za-z0-9_-]{43}$/.test(raw)?await first(db,'SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.expires_at>now()',[digest(raw)]):null;
-    if(!u&&required)throw new HttpError(401,'Please sign in to continue.');
-    return u||null;
+    const allowed=u&&permittedIdentity(u.email,u.email_authoritative,config)?u:null;
+    if(!allowed&&required)throw new HttpError(401,'Please sign in to continue.');
+    return allowed;
   }
   async function audit(tx,u,action,resource=null){await tx.query('INSERT INTO security_audit (id,account_id,action,resource_id) VALUES ($1,$2,$3,$4)',[randomUUID(),u?.id||null,action,resource]);}
   async function sessionFor(u){
@@ -112,7 +114,7 @@ export function createApp({db,config,oauth=config.googleConfigured?googleProvide
       if(!p.startsWith('/api/v1/'))return json({error:'Not found.'},404);
       // All writes use same-origin JSON; no CORS or cross-site credential forwarding.
       if(!['GET','HEAD'].includes(m)&&req.headers.get('origin')!==config.origin)deny();
-      if(p==='/api/v1/health'&&m==='GET'){await db.query('SELECT 1 FROM accounts LIMIT 1');return json({database:true,accounts:config.googleConfigured,historyAI:Boolean(config.aiReviewed&&config.aiEndpoint&&config.aiKey),medicalVocabulary:vocabularyInfo()});}
+      if(p==='/api/v1/health'&&m==='GET'){await db.query('SELECT 1 FROM accounts LIMIT 1');return json({database:true,pilot:Boolean(config.pilot),accounts:config.googleConfigured,historyAI:Boolean(config.aiReviewed&&config.aiEndpoint&&config.aiKey),medicalVocabulary:vocabularyInfo()});}
       if(p==='/api/v1/automation/run'&&m==='GET'){
         if(!config.cronSecret||config.cronSecret.length<24||!same(req.headers.get('authorization'),'Bearer '+config.cronSecret))deny();
         return json(await runDueJobs(db));
@@ -130,6 +132,7 @@ export function createApp({db,config,oauth=config.googleConfigured?googleProvide
           const row=await first(db,'DELETE FROM oauth_states WHERE state_hash=$1 AND expires_at>now() RETURNING nonce,verifier',[digest(state)]);
           if(!row)throw Error();
           const person=await oauth.identity(code,row.verifier,row.nonce);
+          if(!permittedIdentity(person.email,person.authoritative,config))throw Error();
           // Never merge distinct Google subjects by email.
           const user=await first(db,`INSERT INTO accounts(id,google_sub,email,name,email_authoritative) VALUES($1,$2,$3,$4,$5)
             ON CONFLICT(google_sub) DO UPDATE SET email=EXCLUDED.email,name=EXCLUDED.name,email_authoritative=EXCLUDED.email_authoritative RETURNING *`,[randomUUID(),person.sub,email(person.email),txt(person.name,100),Boolean(person.authoritative)]);
@@ -137,7 +140,7 @@ export function createApp({db,config,oauth=config.googleConfigured?googleProvide
           await audit(db,user,'signin');return redirect('/dashboard',[ck(oauthCookie,'',0),await sessionFor(user)]);
         }catch{return redirect('/login?error=signin',[ck(oauthCookie,'',0)]);}
       }
-      if(p==='/api/v1/auth/me'&&m==='GET'){const u=await viewer(req,false);return json({user:u?publicUser(u,config):null,googleConfigured:config.googleConfigured,historyAI:Boolean(config.aiReviewed&&config.aiEndpoint&&config.aiKey),medicalVocabulary:vocabularyInfo()});}
+      if(p==='/api/v1/auth/me'&&m==='GET'){const u=await viewer(req,false);return json({user:u?publicUser(u,config):null,pilot:Boolean(config.pilot),googleConfigured:config.googleConfigured,historyAI:Boolean(config.aiReviewed&&config.aiEndpoint&&config.aiKey),medicalVocabulary:vocabularyInfo()});}
       if(p==='/api/v1/directory'&&m==='GET'){
         const kind=uurl.searchParams.get('kind'),city=(uurl.searchParams.get('city')||'').slice(0,100);
         if(kind)select(kind,partnerKinds);
