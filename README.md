@@ -11,12 +11,12 @@ npm ci
 cp .env.example .env
 # Edit .env using a secure editor; generate a unique key once:
 # node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-# Set SWASTHYA_DATA_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SWASTHYA_ADMIN_EMAILS.
+# Set SWASTHYA_DATA_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SWASTHYA_ADMIN_EMAILS and a long CRON_SECRET.
 # Use http://localhost:5173/api/v1/auth/google/callback as the exact Google redirect.
 npm run db:migrate
-npm run api:dev      # terminal 1, loopback :5100
+npm run api:dev      # terminal 1, loopback :5100; includes local 30s queue worker
 npm run dev          # terminal 2, http://localhost:5173/
-npm run worker       # terminal 3, durable in-app notification queue
+# For dedicated external PostgreSQL only: npm run worker (separate worker).
 ```
 
 If the backend or OAuth is unconfigured, private services fail closed. Keep the encryption key safe and consistent; rotating keys requires planned migration. Google only requests openid, email and profile. No Gmail/Drive scopes, no client-side credential storage, and no public test-login endpoint.
